@@ -22,60 +22,61 @@ function ProjectEdit({projects,setProjects}:{projects:Project[];setProjects:(p:P
   const project=projects.find(x=>x.id===id);
   const [typeName,setTypeName]=useState('');
   if(!project) return <div className="empty">Không tìm thấy dự án.</div>;
+  const currentProject: Project = project;
 
-  const projectId=project.id;
+  const projectId=currentProject.id;
   const save=(patch:Partial<Project>)=>{
     setProjects(projects.map(x=>x.id===projectId?{...x,...patch,updatedAt:new Date().toLocaleDateString('vi-VN')}:x));
   };
   function addUnit(typeId:string) {
     const code=prompt('Nhập mã phòng, ví dụ A01 hoặc L02');
     if(!code?.trim()) return;
-    save({roomTypes:project.roomTypes.map(t=>t.id===typeId?{...t,units:[...t.units,{id:'u'+Date.now(),code:code.trim().toUpperCase(),label:'Phòng '+code.trim().toUpperCase(),price:0,status:'available',featured:false}]}:t)});
+    save({roomTypes:currentProject.roomTypes.map(t=>t.id===typeId?{...t,units:[...t.units,{id:'u'+Date.now(),code:code.trim().toUpperCase(),label:'Phòng '+code.trim().toUpperCase(),price:0,status:'available',featured:false}]}:t)});
   }
 
   return (
     <>
       <Link to="/admin/projects" className="back-link"><ArrowLeft size={15}/> Danh sách dự án</Link>
       <div className="page-title-row">
-        <div><span className="eyebrow">PROJECT · {project.id}</span><h1>{project.name}</h1><p>Thông tin tòa nhà và danh sách phòng.</p></div>
+        <div><span className="eyebrow">PROJECT · {currentProject.id}</span><h1>{currentProject.name}</h1><p>Thông tin tòa nhà và danh sách phòng.</p></div>
         <Link to="/admin/availability" className="button button-outline"><CalendarDays size={15}/> Cập nhật phòng trống</Link>
       </div>
       <div className="editor-grid">
         <section className="panel">
           <h2>Thông tin dự án</h2>
           <div className="form-grid">
-            <Field label="Tên dự án" value={project.name} onChange={v=>save({name:v})}/>
-            <Field label="Tên đường" value={project.street} onChange={v=>save({street:v})}/>
-            <Field label="Phường" value={project.ward} onChange={v=>save({ward:v})}/>
-            <Field label="Quận" value={project.district} onChange={v=>save({district:v})}/>
-            <Field label="Địa chỉ đầy đủ (nội bộ)" value={project.fullAddress} onChange={v=>save({fullAddress:v})}/>
-            <Field label="Liên hệ chủ nhà" value={project.contactName} onChange={v=>save({contactName:v})}/>
-            <Field label="SĐT chủ nhà" value={project.contactPhone} onChange={v=>save({contactPhone:v})}/>
-            <Field label="Link ảnh đại diện" value={project.image} onChange={v=>save({image:v})}/>
-            <Field label="Tiền điện" value={project.electricity} onChange={v=>save({electricity:v})}/>
-            <Field label="Tiền nước" value={project.water} onChange={v=>save({water:v})}/>
-            <Field label="Phí dịch vụ" value={project.service} onChange={v=>save({service:v})}/>
-            <Field label="Phí gửi xe" value={project.parking} onChange={v=>save({parking:v})}/>
-            <Field label="Tiền cọc" value={project.deposit} onChange={v=>save({deposit:v})}/>
-            <Field label="Hoa hồng (nội bộ)" value={project.commission} onChange={v=>save({commission:v})}/>
+            <Field label="Tên dự án" value={currentProject.name} onChange={v=>save({name:v})}/>
+            <Field label="Tên đường" value={currentProject.street} onChange={v=>save({street:v})}/>
+            <Field label="Phường" value={currentProject.ward} onChange={v=>save({ward:v})}/>
+            <Field label="Quận" value={currentProject.district} onChange={v=>save({district:v})}/>
+            <Field label="Địa chỉ đầy đủ (nội bộ)" value={currentProject.fullAddress} onChange={v=>save({fullAddress:v})}/>
+            <Field label="Liên hệ chủ nhà" value={currentProject.contactName} onChange={v=>save({contactName:v})}/>
+            <Field label="SĐT chủ nhà" value={currentProject.contactPhone} onChange={v=>save({contactPhone:v})}/>
+            <Field label="Link ảnh đại diện" value={currentProject.image} onChange={v=>save({image:v})}/>
+            <Field label="Tiền điện" value={currentProject.electricity} onChange={v=>save({electricity:v})}/>
+            <Field label="Tiền nước" value={currentProject.water} onChange={v=>save({water:v})}/>
+            <Field label="Phí dịch vụ" value={currentProject.service} onChange={v=>save({service:v})}/>
+            <Field label="Phí gửi xe" value={currentProject.parking} onChange={v=>save({parking:v})}/>
+            <Field label="Tiền cọc" value={currentProject.deposit} onChange={v=>save({deposit:v})}/>
+            <Field label="Hoa hồng (nội bộ)" value={currentProject.commission} onChange={v=>save({commission:v})}/>
           </div>
-          <label className="field"><span>Chính sách / ghi chú</span><textarea value={project.policyNotes} onChange={e=>save({policyNotes:e.target.value})}/></label>
+          <label className="field"><span>Chính sách / ghi chú</span><textarea value={currentProject.policyNotes} onChange={e=>save({policyNotes:e.target.value})}/></label>
         </section>
         <aside className="panel">
-          <img className="editor-cover" src={project.image}/>
+          <img className="editor-cover" src={currentProject.image}/>
           <h2>Thông tin nội bộ</h2>
-          <div className="internal-info"><span>Mã dự án</span><b>{project.id}</b></div>
-          <div className="internal-info"><span>Người liên hệ</span><b>{project.contactName||'Chưa cập nhật'}</b></div>
-          <div className="internal-info"><span>Điện thoại</span><b>{project.contactPhone||'Chưa cập nhật'}</b></div>
+          <div className="internal-info"><span>Mã dự án</span><b>{currentProject.id}</b></div>
+          <div className="internal-info"><span>Người liên hệ</span><b>{currentProject.contactName||'Chưa cập nhật'}</b></div>
+          <div className="internal-info"><span>Điện thoại</span><b>{currentProject.contactPhone||'Chưa cập nhật'}</b></div>
           <p className="private-note"><ShieldCheck size={15}/> Địa chỉ đầy đủ, chủ nhà và hoa hồng chỉ dành cho nội bộ.</p>
         </aside>
       </div>
       <section className="panel room-types-panel">
         <div className="panel-heading"><div><h2>Loại phòng & mã phòng</h2><p>Mỗi mã phòng có giá, trạng thái và lựa chọn trưng bày riêng.</p></div><b>{getUnits([project]).length} mã phòng</b></div>
-        {project.roomTypes.map(t=><RoomTypeSection key={t.id} type={t} onAdd={()=>addUnit(t.id)} onChange={units=>save({roomTypes:project.roomTypes.map(x=>x.id===t.id?{...x,units}:x)})}/>)}
+        {currentProject.roomTypes.map(t=><RoomTypeSection key={t.id} type={t} onAdd={()=>addUnit(t.id)} onChange={units=>save({roomTypes:currentProject.roomTypes.map(x=>x.id===t.id?{...x,units}:x)})}/>)}
         <div className="add-type-row">
           <input value={typeName} onChange={e=>setTypeName(e.target.value)} placeholder="Tên loại phòng: Studio, Duplex, Mặt trước..."/>
-          <button className="button button-primary" onClick={()=>{if(typeName.trim()){save({roomTypes:[...project.roomTypes,{id:'rt'+Date.now(),name:typeName.trim(),units:[]}]});setTypeName('')}}}><Plus size={14}/> Thêm loại phòng</button>
+          <button className="button button-primary" onClick={()=>{if(typeName.trim()){save({roomTypes:[...currentProject.roomTypes,{id:'rt'+Date.now(),name:typeName.trim(),units:[]}]});setTypeName('')}}}><Plus size={14}/> Thêm loại phòng</button>
         </div>
       </section>
     </>
