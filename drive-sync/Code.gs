@@ -38,6 +38,9 @@ function startSheetScan() {
     LARIA_SHEET_DOCUMENTS: '0',
     LARIA_SHEET_WARNINGS: '0'
   });
+  // Start automatic batch processing; no need to press Run for every batch.
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'scanNextSheetBatch').forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('scanNextSheetBatch').timeBased().everyMinutes(1).create();
   Logger.log('SHEET_READY: ' + JSON.stringify({
     spreadsheet: ss.getName(),
     sheet: sheet.getName(),
@@ -45,8 +48,9 @@ function startSheetScan() {
     linkColumn: header.linkCol + 1,
     projectNameColumn: header.nameCol + 1,
     dataRows: Math.max(0, values.length - startRow),
-    nextStep: 'Run scanNextSheetBatch() repeatedly.'
+    nextStep: 'Automatic batch scan started; check Execution log for progress.'
   }));
+  scanNextSheetBatch();
 }
 
 function scanNextSheetBatch() {
@@ -57,7 +61,11 @@ function scanNextSheetBatch() {
   const cursor = Number(PROP.getProperty('LARIA_SHEET_CURSOR') || 0);
   const lastRow = Number(PROP.getProperty('LARIA_SHEET_LAST_ROW') || 0);
   if (!lastRow || !cursor) throw new Error('Chưa khởi tạo. Chạy startSheetScan() trước.');
-  if (cursor > lastRow) return logSheetSummary_();
+  if (cursor > lastRow) {
+    logSheetSummary_();
+    ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'scanNextSheetBatch').forEach(t => ScriptApp.deleteTrigger(t));
+    return;
+  }
 
   const endRow = Math.min(cursor + CONFIG.ROWS_PER_BATCH - 1, lastRow);
   const lastCol = sheet.getLastColumn();
@@ -134,7 +142,10 @@ function scanNextSheetBatch() {
     documents: documents,
     warnings: warnings
   }));
-  if (endRow >= lastRow) logSheetSummary_();
+  if (endRow >= lastRow) {
+    logSheetSummary_();
+    ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'scanNextSheetBatch').forEach(t => ScriptApp.deleteTrigger(t));
+  }
   else Logger.log('NEXT: Chạy scanNextSheetBatch() lần nữa.');
 }
 
