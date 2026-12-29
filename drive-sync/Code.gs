@@ -8,7 +8,7 @@
 const CONFIG = {
   SPREADSHEET_ID: '1UVbc90Puy8cPzw8gkRZeSyzPfOXi1Q6Y5TOytY6MUKI',
   SHEET_GID: 1849925435,
-  ROWS_PER_BATCH: 5,
+  ROWS_PER_BATCH: 25,
   MAX_FILES_PER_PROJECT: 5000,
   MAX_DEPTH: 8
 };
@@ -39,6 +39,7 @@ function startSheetScan() {
     LARIA_SHEET_WARNINGS: '0'
   });
   // Start automatic batch processing; no need to press Run for every batch.
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'scanNextSheetBatch').forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'scanNextSheetBatch').forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('scanNextSheetBatch').timeBased().everyMinutes(1).create();
   Logger.log('SHEET_READY: ' + JSON.stringify({
