@@ -5,3 +5,6 @@
 
 /* Locked project indicator */
 .project-admin-card.project-locked{border:1px solid #d94a4a;background:#fff1f1}.project-admin-card.project-locked>svg{color:#c62828}.locked-label{display:inline-block;margin-left:8px;padding:3px 6px;background:#c62828;color:#fff;font:700 8px Arial,sans-serif;letter-spacing:.4px;vertical-align:middle;border-radius:2px}
+
+/* Internal project classification: admin-only */
+.internal-flag{display:inline-block;margin-left:8px;padding:4px 7px;border-radius:2px;font:700 8px Arial,sans-serif;letter-spacing:.35px;vertical-align:middle}.flag-locked{background:#c62828;color:#fff}.flag-verify_owner{background:#f7dce8;color:#8e3155}.flag-difficult_owner{background:#f8dfc4;color:#98521b}.field select{width:100%;border:1px solid #e5e1dd;background:#fff;padding:9px 10px;outline:0;font-size:11px;color:#34302d}
