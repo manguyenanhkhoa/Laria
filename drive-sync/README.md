@@ -1,30 +1,34 @@
-# Laria Drive Sync — pilot scanner
+# Laria Drive Sync — Google Sheets linked-folder scanner
 
-## Mục tiêu giai đoạn 1
-Quét thử **một thư mục dự án** trong Google Drive, giữ nguyên cấu trúc thư mục con thành album, liệt kê ảnh theo từng album và ghi nhận tài liệu riêng. Script chỉ đọc metadata; không tải, di chuyển, đổi tên, xóa hoặc công khai file.
+## Mục tiêu
+Đọc Google Sheets nguồn để tìm link thư mục Google Drive của từng dự án, sau đó quét metadata ảnh/video/tài liệu trong từng thư mục. Tên thư mục con được giữ nguyên làm tên album. Script chỉ đọc dữ liệu, không sửa sheet hoặc Drive.
 
-## Cài đặt
-1. Đăng nhập đúng Google account có quyền xem thư mục dự án được chia sẻ.
-2. Mở https://script.google.com/ và tạo một Apps Script project mới.
-3. Thay nội dung `Code.gs` bằng file Code.gs trong thư mục này.
-4. Trong `CONFIG.ROOT_FOLDER_ID`, dán ID của **một thư mục dự án thử nghiệm**. Lấy ID từ URL Drive có dạng `https://drive.google.com/drive/u/1/folders/FOLDER_ID`.
-5. Chọn hàm `testDriveAccess` rồi bấm Run. Cấp quyền Google Drive khi được hỏi.
-6. Nếu chạy thành công, chọn `scanProjectFolder` rồi Run.
-7. Mở **Execution log** để xem JSON kết quả và SUMMARY.
+## Cấu hình hiện tại
+- Spreadsheet ID: `1UVbc90Puy8cPzw8gkRZeSyzPfOXi1Q6Y5TOytY6MUKI`
+- Sheet GID: `1849925435`
+- Mỗi lần chạy xử lý 5 dòng sheet.
+- Tự tìm cột có tiêu đề liên quan Drive/folder/link/ảnh/hình/photo/image.
+- Tự tìm cột tên dự án/địa chỉ nếu có tiêu đề phù hợp.
+- Nếu không phát hiện cột link qua tiêu đề, script thử tìm URL Drive trong các ô của từng dòng.
 
-## Quy tắc quét
-- Thư mục gốc là dự án.
-- Mỗi thư mục con (kể cả thư mục lồng sâu) là một album riêng.
-- Tên album được giữ nguyên hoàn toàn; không tự bóc giá hoặc loại phòng từ tên như `2PN - 10tr9`.
-- Ảnh nằm trực tiếp trong thư mục gốc được gom vào album `Ảnh trong thư mục chính`.
-- File không phải ảnh (ví dụ DOCX) được ghi vào `documents`, không đưa vào album ảnh.
-- Mỗi ảnh được nhận diện bằng Drive file ID để chuẩn bị chống trùng ở giai đoạn sau.
+## Cài đặt / cập nhật Apps Script
+1. Mở Apps Script project đang dùng.
+2. Mở file `Code.gs`, thay toàn bộ nội dung bằng bản mới trong file này trên GitHub.
+3. Bấm Save.
+4. Chọn hàm `startSheetScan` và bấm Run. Cấp quyền Google Sheets và Google Drive nếu được hỏi.
+5. Mở Execution log, kiểm tra `SHEET_READY`: tên sheet, dòng tiêu đề, cột link, cột tên dự án.
+6. Chọn `scanNextSheetBatch` và Run lặp lại đến khi xuất hiện `DONE`.
 
-## Giới hạn pilot
-- Mặc định giới hạn 5.000 file và độ sâu thư mục 8 cấp để tránh chạy quá lâu.
-- Đây là công cụ kiểm tra cấu trúc và quyền truy cập, chưa phải pipeline đồng bộ R2.
-- Chưa có API token, Web App public endpoint, hoặc quyền truy cập từ website. Không đưa script này lên production trước khi hoàn thiện backend, xác thực và kiểm soát quyền.
-- Nếu thư mục nằm trong Shared with me, tài khoản chạy Apps Script phải được cấp quyền truy cập trực tiếp. Không bật chia sẻ công khai.
+## Lưu ý
+- Google account chạy Apps Script phải có quyền xem spreadsheet và từng thư mục Drive được liên kết.
+- Link cần là link thư mục dạng `https://drive.google.com/drive/folders/FOLDER_ID` hoặc `https://drive.google.com/drive/u/0/folders/FOLDER_ID`. Link file ảnh không được xem là thư mục dự án.
+- Nếu link được gắn vào text bằng Insert link hoặc HYPERLINK, script sẽ thử đọc URL đích.
+- Nếu một dòng không có link folder hợp lệ, dòng đó được bỏ qua.
+- Nếu có lỗi quyền hoặc ID không phải thư mục, script ghi `PROJECT_ERROR` và tiếp tục các dòng sau.
+- Kết quả hiện chỉ là metadata và số lượng. Chưa tải ảnh lên R2, chưa tạo public URL, chưa thay đổi Drive.
+- Sau khi xem `SHEET_READY`, nếu cột link/tên dự án nhận diện sai, dừng lại và gửi log để điều chỉnh trước khi quét toàn bộ.
 
-## Kết quả cần gửi lại
-Sau khi chạy `scanProjectFolder`, gửi lại phần SUMMARY và vài dòng đầu của JSON (không gửi thông tin riêng tư không cần thiết). Từ đó mới chốt mapping album và xây dựng bước đồng bộ ảnh sang R2 theo lô.
+## Hàm
+- `startSheetScan()`: khởi tạo lần quét từ spreadsheet đã cấu hình.
+- `scanNextSheetBatch()`: quét 5 dòng tiếp theo, lưu tiến độ.
+- `resetSheetScan()`: xóa tiến độ hiện tại để bắt đầu lại.
