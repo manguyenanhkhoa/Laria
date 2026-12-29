@@ -72,7 +72,8 @@ function scanNextSheetBatch() {
   for (let r = 0; r < values.length; r++) {
     const row = values[r];
     let folderId = '';
-    const candidateCols = linkCol >= 0 ? [linkCol] : row.map((_, i) => i);
+    // Prefer the detected link column, then inspect other cells as a fallback.
+    const candidateCols = linkCol >= 0 ? [linkCol].concat(row.map((_, i) => i).filter(i => i !== linkCol)) : row.map((_, i) => i);
     for (const col of candidateCols) {
       const url = getCellUrl_(rich[r][col], formulas[r][col], row[col]);
       const id = extractFolderIdSafe_(url);
@@ -171,8 +172,12 @@ function getCellUrl_(richText, formula, displayValue) {
 
 function extractFolderIdSafe_(url) {
   const value = String(url || '').trim();
-  const match = value.match(/\/folders\/([a-zA-Z0-9_-]+)/);
-  return match ? match[1] : '';
+  let match = value.match(/\\/folders\\/([a-zA-Z0-9_-]+)/);
+  if (match) return match[1];
+  // Also support older Google Drive share URLs using ?id=FOLDER_ID.
+  match = value.match(/[?&]id=([a-zA-Z0-9_-]{10,})/);
+  if (match && /drive\\.google\\.com/i.test(value)) return match[1];
+  return '';
 }
 
 function scanProjectTree_(root) {
