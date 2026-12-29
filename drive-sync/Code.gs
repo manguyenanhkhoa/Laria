@@ -97,10 +97,11 @@ function scanNextBatch() {
     }
   }
 
+  const previousCursor = cursor;
   cursor = end;
   PROP.setProperties({
     LARIA_CURSOR: String(cursor),
-    LARIA_DONE_PROJECTS: String(Number(PROP.getProperty('LARIA_DONE_PROJECTS') || 0) + (end - Number(PROP.getProperty('LARIA_CURSOR') || 0))),
+    LARIA_DONE_PROJECTS: String(Number(PROP.getProperty('LARIA_DONE_PROJECTS') || 0) + (end - previousCursor)),
     LARIA_TOTAL_ALBUMS: String(Number(PROP.getProperty('LARIA_TOTAL_ALBUMS') || 0) + albums),
     LARIA_TOTAL_IMAGES: String(Number(PROP.getProperty('LARIA_TOTAL_IMAGES') || 0) + images),
     LARIA_TOTAL_VIDEOS: String(Number(PROP.getProperty('LARIA_TOTAL_VIDEOS') || 0) + videos),
