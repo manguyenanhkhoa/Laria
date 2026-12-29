@@ -17,7 +17,70 @@ function Dashboard({projects}:{projects:Project[]}){const all=getUnits(projects)
 function Stat({label,value}:{label:string;value:number}){return <div className="stat-card"><div className="stat-icon"><Building2 size={16}/></div><span>{label}</span><strong>{value}</strong></div>}
 function Projects({projects,setProjects}:{projects:Project[];setProjects:(p:Project[])=>void}){const [q,setQ]=useState('');const go=useNavigate();const filtered=projects.filter(p=>(p.name+' '+p.id+' '+p.street+' '+p.district).toLowerCase().includes(q.toLowerCase()));function add(){const id='LA'+String(Date.now()).slice(-5);const p:Project={...initialProjects[0],id,name:'Dự án mới',street:'',fullAddress:'',ward:'',district:'Quận 1',contactName:'',contactPhone:'',roomTypes:[],updatedAt:new Date().toLocaleDateString('vi-VN')};setProjects([...projects,p]);go('/admin/projects/'+id)}return <><div className="page-title-row"><div><span className="eyebrow">PROPERTY DIRECTORY</span><h1>Dự án / Tòa nhà</h1><p>Một dự án có nhiều loại phòng và nhiều mã phòng.</p></div><button className="button button-primary" onClick={add}><Plus size={15}/> Thêm dự án</button></div><label className="manage-search project-search"><Search size={16}/><input value={q} onChange={e=>setQ(e.target.value)} placeholder="Tìm dự án, đường, quận..."/></label><div className="project-admin-list">{filtered.map(p=><Link to={'/admin/projects/'+p.id} className="project-admin-card" key={p.id}><img src={p.image}/><div className="project-admin-main"><b>{p.name}</b><small>{p.fullAddress||p.street+' · '+p.district}</small><div className="project-counts"><span>{p.roomTypes.length} loại phòng</span><span>{getUnits([p]).length} mã phòng</span><span className="available-count">{getUnits([p]).filter(x=>x.status==='available').length} còn trống</span></div></div><ArrowRight size={17}/></Link>)}</div></>}
 function Field({label,value,onChange}:{label:string;value:string;onChange:(v:string)=>void}){return <label className="field"><span>{label}</span><input value={value} onChange={e=>onChange(e.target.value)}/></label>}
-function ProjectEdit({projects,setProjects}:{projects:Project[];setProjects:(p:Project[])=>void}){const {id}=useParams();const p=projects.find(x=>x.id===id);const [typeName,setTypeName]=useState('');if(!p)return <div className="empty">Không tìm thấy dự án.</div>;const save=(patch:Partial<Project>)=>setProjects(projects.map(x=>x.id===p.id?{...x,...patch,updatedAt:new Date().toLocaleDateString('vi-VN')}:x));function addUnit(tid:string){const code=prompt('Nhập mã phòng, ví dụ A01 hoặc L02');if(!code?.trim())return;save({roomTypes:p.roomTypes.map(t=>t.id===tid?{...t,units:[...t.units,{id:'u'+Date.now(),code:code.trim().toUpperCase(),label:'Phòng '+code.trim().toUpperCase(),price:0,status:'available',featured:false}]}:t)})}return <><Link to="/admin/projects" className="back-link"><ArrowLeft size={15}/> Danh sách dự án</Link><div className="page-title-row"><div><span className="eyebrow">PROJECT · {p.id}</span><h1>{p.name}</h1><p>Thông tin tòa nhà và danh sách phòng.</p></div><Link to="/admin/availability" className="button button-outline"><CalendarDays size={15}/> Cập nhật phòng trống</Link></div><div className="editor-grid"><section className="panel"><h2>Thông tin dự án</h2><div className="form-grid"><Field label="Tên dự án" value={p.name} onChange={v=>save({name:v})}/><Field label="Tên đường" value={p.street} onChange={v=>save({street:v})}/><Field label="Phường" value={p.ward} onChange={v=>save({ward:v})}/><Field label="Quận" value={p.district} onChange={v=>save({district:v})}/><Field label="Địa chỉ đầy đủ (nội bộ)" value={p.fullAddress} onChange={v=>save({fullAddress:v})}/><Field label="Liên hệ chủ nhà" value={p.contactName} onChange={v=>save({contactName:v})}/><Field label="SĐT chủ nhà" value={p.contactPhone} onChange={v=>save({contactPhone:v})}/><Field label="Link ảnh đại diện" value={p.image} onChange={v=>save({image:v})}/><Field label="Tiền điện" value={p.electricity} onChange={v=>save({electricity:v})}/><Field label="Tiền nước" value={p.water} onChange={v=>save({water:v})}/><Field label="Phí dịch vụ" value={p.service} onChange={v=>save({service:v})}/><Field label="Phí gửi xe" value={p.parking} onChange={v=>save({parking:v})}/><Field label="Tiền cọc" value={p.deposit} onChange={v=>save({deposit:v})}/><Field label="Hoa hồng (nội bộ)" value={p.commission} onChange={v=>save({commission:v})}/></div><label className="field"><span>Chính sách / ghi chú</span><textarea value={p.policyNotes} onChange={e=>save({policyNotes:e.target.value})}/></label></section><aside className="panel"><img className="editor-cover" src={p.image}/><h2>Thông tin nội bộ</h2><div className="internal-info"><span>Mã dự án</span><b>{p.id}</b></div><div className="internal-info"><span>Người liên hệ</span><b>{p.contactName||'Chưa cập nhật'}</b></div><div className="internal-info"><span>Điện thoại</span><b>{p.contactPhone||'Chưa cập nhật'}</b></div><p className="private-note"><ShieldCheck size={15}/> Địa chỉ đầy đủ, chủ nhà và hoa hồng chỉ dành cho nội bộ.</p></aside></div><section className="panel room-types-panel"><div className="panel-heading"><div><h2>Loại phòng & mã phòng</h2><p>Mỗi mã phòng có giá, trạng thái và lựa chọn trưng bày riêng.</p></div><b>{getUnits([p]).length} mã phòng</b></div>{p.roomTypes.map(t=><RoomTypeSection key={t.id} type={t} onAdd={()=>addUnit(t.id)} onChange={units=>save({roomTypes:p.roomTypes.map(x=>x.id===t.id?{...x,units}:x)})}/>)}<div className="add-type-row"><input value={typeName} onChange={e=>setTypeName(e.target.value)} placeholder="Tên loại phòng: Studio, Duplex, Mặt trước..."/><button className="button button-primary" onClick={()=>{if(typeName.trim()){save({roomTypes:[...p.roomTypes,{id:'rt'+Date.now(),name:typeName.trim(),units:[]}]});setTypeName('')}}}><Plus size={14}/> Thêm loại phòng</button></div></section></>}
+function ProjectEdit({projects,setProjects}:{projects:Project[];setProjects:(p:Project[])=>void}) {
+  const {id}=useParams();
+  const project=projects.find(x=>x.id===id);
+  const [typeName,setTypeName]=useState('');
+  if(!project) return <div className="empty">Không tìm thấy dự án.</div>;
+
+  const projectId=project.id;
+  const save=(patch:Partial<Project>)=>{
+    setProjects(projects.map(x=>x.id===projectId?{...x,...patch,updatedAt:new Date().toLocaleDateString('vi-VN')}:x));
+  };
+  function addUnit(typeId:string) {
+    const code=prompt('Nhập mã phòng, ví dụ A01 hoặc L02');
+    if(!code?.trim()) return;
+    save({roomTypes:project.roomTypes.map(t=>t.id===typeId?{...t,units:[...t.units,{id:'u'+Date.now(),code:code.trim().toUpperCase(),label:'Phòng '+code.trim().toUpperCase(),price:0,status:'available',featured:false}]}:t)});
+  }
+
+  return (
+    <>
+      <Link to="/admin/projects" className="back-link"><ArrowLeft size={15}/> Danh sách dự án</Link>
+      <div className="page-title-row">
+        <div><span className="eyebrow">PROJECT · {project.id}</span><h1>{project.name}</h1><p>Thông tin tòa nhà và danh sách phòng.</p></div>
+        <Link to="/admin/availability" className="button button-outline"><CalendarDays size={15}/> Cập nhật phòng trống</Link>
+      </div>
+      <div className="editor-grid">
+        <section className="panel">
+          <h2>Thông tin dự án</h2>
+          <div className="form-grid">
+            <Field label="Tên dự án" value={project.name} onChange={v=>save({name:v})}/>
+            <Field label="Tên đường" value={project.street} onChange={v=>save({street:v})}/>
+            <Field label="Phường" value={project.ward} onChange={v=>save({ward:v})}/>
+            <Field label="Quận" value={project.district} onChange={v=>save({district:v})}/>
+            <Field label="Địa chỉ đầy đủ (nội bộ)" value={project.fullAddress} onChange={v=>save({fullAddress:v})}/>
+            <Field label="Liên hệ chủ nhà" value={project.contactName} onChange={v=>save({contactName:v})}/>
+            <Field label="SĐT chủ nhà" value={project.contactPhone} onChange={v=>save({contactPhone:v})}/>
+            <Field label="Link ảnh đại diện" value={project.image} onChange={v=>save({image:v})}/>
+            <Field label="Tiền điện" value={project.electricity} onChange={v=>save({electricity:v})}/>
+            <Field label="Tiền nước" value={project.water} onChange={v=>save({water:v})}/>
+            <Field label="Phí dịch vụ" value={project.service} onChange={v=>save({service:v})}/>
+            <Field label="Phí gửi xe" value={project.parking} onChange={v=>save({parking:v})}/>
+            <Field label="Tiền cọc" value={project.deposit} onChange={v=>save({deposit:v})}/>
+            <Field label="Hoa hồng (nội bộ)" value={project.commission} onChange={v=>save({commission:v})}/>
+          </div>
+          <label className="field"><span>Chính sách / ghi chú</span><textarea value={project.policyNotes} onChange={e=>save({policyNotes:e.target.value})}/></label>
+        </section>
+        <aside className="panel">
+          <img className="editor-cover" src={project.image}/>
+          <h2>Thông tin nội bộ</h2>
+          <div className="internal-info"><span>Mã dự án</span><b>{project.id}</b></div>
+          <div className="internal-info"><span>Người liên hệ</span><b>{project.contactName||'Chưa cập nhật'}</b></div>
+          <div className="internal-info"><span>Điện thoại</span><b>{project.contactPhone||'Chưa cập nhật'}</b></div>
+          <p className="private-note"><ShieldCheck size={15}/> Địa chỉ đầy đủ, chủ nhà và hoa hồng chỉ dành cho nội bộ.</p>
+        </aside>
+      </div>
+      <section className="panel room-types-panel">
+        <div className="panel-heading"><div><h2>Loại phòng & mã phòng</h2><p>Mỗi mã phòng có giá, trạng thái và lựa chọn trưng bày riêng.</p></div><b>{getUnits([project]).length} mã phòng</b></div>
+        {project.roomTypes.map(t=><RoomTypeSection key={t.id} type={t} onAdd={()=>addUnit(t.id)} onChange={units=>save({roomTypes:project.roomTypes.map(x=>x.id===t.id?{...x,units}:x)})}/>)}
+        <div className="add-type-row">
+          <input value={typeName} onChange={e=>setTypeName(e.target.value)} placeholder="Tên loại phòng: Studio, Duplex, Mặt trước..."/>
+          <button className="button button-primary" onClick={()=>{if(typeName.trim()){save({roomTypes:[...project.roomTypes,{id:'rt'+Date.now(),name:typeName.trim(),units:[]}]});setTypeName('')}}}><Plus size={14}/> Thêm loại phòng</button>
+        </div>
+      </section>
+    </>
+  );
+}
 function RoomTypeSection({type,onAdd,onChange}:{type:RoomType;onAdd:()=>void;onChange:(u:RoomUnit[])=>void}) {
   function patch(id:string,data:Partial<RoomUnit>) {
     onChange(type.units.map(u=>u.id===id?{...u,...data}:u));
