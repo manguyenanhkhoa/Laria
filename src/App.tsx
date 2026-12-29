@@ -4,8 +4,25 @@ import {ArrowLeft,ArrowRight,BedDouble,Building2,CalendarDays,Check,ChevronDown,
 import {initialProjects,statusLabel,internalFlagLabel,money,getUnits} from './data';
 import type {Project,RoomType,RoomUnit,UnitStatus} from './data';
 import './operations.css';
-const KEY='laria_projects_v3';
-function useProjects(){const [projects,setProjects]=useState<Project[]>(()=>{try{return JSON.parse(localStorage.getItem(KEY)||'null')||initialProjects}catch{return initialProjects}});useEffect(()=>localStorage.setItem(KEY,JSON.stringify(projects)),[projects]);return {projects,setProjects}}
+const KEY='laria_projects_v4';
+function sanitizeProjectNames(items:Project[]):Project[]{
+  return items.map(p=>{
+    const rawName=(p.name||'').trim();
+    const isHT=/^HT(?:\\s|[-_])/i.test(rawName);
+    if(isHT)return {...p,systemName:p.systemName||rawName,name:'Căn hộ tại '+(p.street||'địa chỉ đang cập nhật')};
+    return p;
+  });
+}
+function useProjects(){
+  const [projects,setProjects]=useState<Project[]>(()=>{
+    try{
+      const saved=JSON.parse(localStorage.getItem(KEY)||'null');
+      return Array.isArray(saved)?sanitizeProjectNames(saved):sanitizeProjectNames(initialProjects);
+    }catch{return sanitizeProjectNames(initialProjects)}
+  });
+  useEffect(()=>localStorage.setItem(KEY,JSON.stringify(projects)),[projects]);
+  return {projects,setProjects};
+}
 function Logo(){return <Link to="/" className="brand"><span className="brand-mark">L</span><span><b>LARIA</b><small>REAL ESTATE</small></span></Link>}
 function Status({status}:{status:UnitStatus}){return <span className={'status status-'+status}>{statusLabel[status]}</span>}
 function Header(){return <header className="site-header"><div className="container nav-wrap"><Logo/><nav><a href="/#explore">Khám phá</a><a href="/#about">Về Laria</a><a href="/#contact">Liên hệ</a></nav><Link className="button button-dark" to="/admin"><ShieldCheck size={16}/> Khu vực nội bộ</Link></div></header>}
