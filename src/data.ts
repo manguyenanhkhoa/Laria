@@ -1,7 +1,7 @@
 export type UnitStatus='available'|'coming_soon'|'rented'|'hidden';
 export type RoomUnit={id:string;code:string;label:string;price:number;status:UnitStatus;featured:boolean;availableDate?:string;area?:number};
 export type RoomType={id:string;name:string;description?:string;units:RoomUnit[]};
-export type Project={id:string;name:string;street:string;fullAddress:string;ward:string;district:string;contactName:string;contactPhone:string;image:string;images:string[];electricity:string;water:string;service:string;parking:string;deposit:string;commission:string;policyNotes:string;features:string[];description:string;roomTypes:RoomType[];updatedAt:string};
+export type Project={locked?:boolean;id:string;name:string;street:string;fullAddress:string;ward:string;district:string;contactName:string;contactPhone:string;image:string;images:string[];electricity:string;water:string;service:string;parking:string;deposit:string;commission:string;policyNotes:string;features:string[];description:string;roomTypes:RoomType[];updatedAt:string};
 export const statusLabel:Record<UnitStatus,string>={available:'Còn trống',coming_soon:'Sắp trống',rented:'Đã thuê',hidden:'Tạm ẩn'};
 export const money=(n:number)=>new Intl.NumberFormat('vi-VN').format(n)+'đ';
 export const initialProjects:Project[]=[
