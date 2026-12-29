@@ -183,11 +183,20 @@ function getCellUrl_(richText, formula, displayValue) {
 
 function extractFolderIdSafe_(url) {
   const value = String(url || '').trim();
-  let match = value.match(/\\/folders\\/([a-zA-Z0-9_-]+)/);
-  if (match) return match[1];
-  // Also support older Google Drive share URLs using ?id=FOLDER_ID.
-  match = value.match(/[?&]id=([a-zA-Z0-9_-]{10,})/);
-  if (match && /drive\\.google\\.com/i.test(value)) return match[1];
+  const marker = '/folders/';
+  const folderAt = value.indexOf(marker);
+  if (folderAt >= 0) {
+    const tail = value.substring(folderAt + marker.length);
+    const id = tail.split(/[?&#/]/)[0].trim();
+    if (id) return id;
+  }
+  // Support Drive share links with ?id=FOLDER_ID without regex escaping.
+  const queryAt = value.indexOf('id=');
+  if (queryAt >= 0 && value.toLowerCase().indexOf('drive.google.com') >= 0) {
+    const tail = value.substring(queryAt + 3);
+    const id = tail.split(/[?&#/]/)[0].trim();
+    if (id) return id;
+  }
   return '';
 }
 
