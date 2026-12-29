@@ -1,86 +1,101 @@
 /**
- * Laria Drive Sync — phase 2: batch scanner for a parent folder.
- * Read-only: lists folder/file metadata only. It never moves, renames,
- * deletes, downloads, or publishes Drive files.
+ * Laria Drive Sync — Google Sheets linked-folder scanner.
+ * Source spreadsheet and sheet are configured below. Read-only: this script
+ * reads sheet cells and Drive metadata only; it never changes Drive files.
  *
- * Setup:
- * 1) Run startParentScan() and paste the URL or ID of the parent folder
- *    that directly contains the project folders.
- * 2) Run scanNextBatch() repeatedly until it reports DONE.
- * 3) Each run scans up to CONFIG.PROJECTS_PER_BATCH project folders.
+ * Run startSheetScan() once, then scanNextSheetBatch() until DONE.
  */
 const CONFIG = {
-  PROJECTS_PER_BATCH: 5,
+  SPREADSHEET_ID: '1UVbc90Puy8cPzw8gkRZeSyzPfOXi1Q6Y5TOytY6MUKI',
+  SHEET_GID: 1849925435,
+  ROWS_PER_BATCH: 5,
   MAX_FILES_PER_PROJECT: 5000,
   MAX_DEPTH: 8
 };
 const PROP = PropertiesService.getScriptProperties();
 
-function startParentScan() {
-  const input = Browser.inputBox(
-    'Laria Drive Sync',
-    'Dán URL hoặc Folder ID của thư mục CHA chứa các thư mục dự án:',
-    Browser.Buttons.OK_CANCEL
-  );
-  if (input === 'cancel') return;
-  const parentId = extractFolderId_(input);
-  const parent = DriveApp.getFolderById(parentId);
-  const ids = [];
-  const names = [];
-  const folders = parent.getFolders();
-  while (folders.hasNext()) {
-    const folder = folders.next();
-    ids.push(folder.getId());
-    names.push(folder.getName());
-  }
-  if (!ids.length) throw new Error('Không tìm thấy thư mục con nào trong thư mục cha đã chọn.');
+function startSheetScan() {
+  const ss = SpreadsheetApp.openById(CONFIG.SPREADSHEET_ID);
+  const sheet = ss.getSheets().find(s => s.getSheetId() === CONFIG.SHEET_GID);
+  if (!sheet) throw new Error('Không tìm thấy sheet có gid=' + CONFIG.SHEET_GID);
+  const values = sheet.getDataRange().getDisplayValues();
+  if (!values.length) throw new Error('Sheet không có dữ liệu.');
+  const header = detectHeader_(values);
+  const startRow = header.headerRow + 1;
   PROP.setProperties({
-    LARIA_PARENT_ID: parentId,
-    LARIA_PARENT_NAME: parent.getName(),
-    LARIA_PROJECT_IDS: JSON.stringify(ids),
-    LARIA_PROJECT_NAMES: JSON.stringify(names),
-    LARIA_CURSOR: '0',
-    LARIA_TOTAL_PROJECTS: String(ids.length),
-    LARIA_DONE_PROJECTS: '0',
-    LARIA_TOTAL_ALBUMS: '0',
-    LARIA_TOTAL_IMAGES: '0',
-    LARIA_TOTAL_VIDEOS: '0',
-    LARIA_TOTAL_DOCUMENTS: '0',
-    LARIA_SCAN_WARNINGS: '0'
+    LARIA_SHEET_ID: String(CONFIG.SHEET_GID),
+    LARIA_SHEET_NAME: sheet.getName(),
+    LARIA_SHEET_START_ROW: String(startRow + 1),
+    LARIA_SHEET_LAST_ROW: String(values.length),
+    LARIA_SHEET_LINK_COL: String(header.linkCol),
+    LARIA_SHEET_NAME_COL: String(header.nameCol),
+    LARIA_SHEET_CURSOR: String(startRow + 1),
+    LARIA_SHEET_DONE: '0',
+    LARIA_SHEET_PROJECTS: '0',
+    LARIA_SHEET_ALBUMS: '0',
+    LARIA_SHEET_IMAGES: '0',
+    LARIA_SHEET_VIDEOS: '0',
+    LARIA_SHEET_DOCUMENTS: '0',
+    LARIA_SHEET_WARNINGS: '0'
   });
-  Logger.log('READY: ' + JSON.stringify({
-    parent: parent.getName(),
-    childFolders: ids.length,
-    nextStep: 'Run scanNextBatch() repeatedly.'
+  Logger.log('SHEET_READY: ' + JSON.stringify({
+    spreadsheet: ss.getName(),
+    sheet: sheet.getName(),
+    headerRow: header.headerRow + 1,
+    linkColumn: header.linkCol + 1,
+    projectNameColumn: header.nameCol + 1,
+    dataRows: Math.max(0, values.length - startRow),
+    nextStep: 'Run scanNextSheetBatch() repeatedly.'
   }));
 }
 
-function scanNextBatch() {
-  const ids = JSON.parse(PROP.getProperty('LARIA_PROJECT_IDS') || '[]');
-  const names = JSON.parse(PROP.getProperty('LARIA_PROJECT_NAMES') || '[]');
-  if (!ids.length) throw new Error('Chưa khởi tạo. Hãy chạy startParentScan() trước.');
-  let cursor = Number(PROP.getProperty('LARIA_CURSOR') || 0);
-  if (cursor >= ids.length) {
-    logFinalSummary_();
-    return;
-  }
+function scanNextSheetBatch() {
+  const ssId = CONFIG.SPREADSHEET_ID;
+  const ss = SpreadsheetApp.openById(ssId);
+  const sheet = ss.getSheets().find(s => s.getSheetId() === Number(PROP.getProperty('LARIA_SHEET_ID')));
+  if (!sheet) throw new Error('Chưa chạy startSheetScan() hoặc sheet không còn tồn tại.');
+  const cursor = Number(PROP.getProperty('LARIA_SHEET_CURSOR') || 0);
+  const lastRow = Number(PROP.getProperty('LARIA_SHEET_LAST_ROW') || 0);
+  if (!lastRow || !cursor) throw new Error('Chưa khởi tạo. Chạy startSheetScan() trước.');
+  if (cursor > lastRow) return logSheetSummary_();
 
-  const end = Math.min(cursor + CONFIG.PROJECTS_PER_BATCH, ids.length);
-  let albums = 0, images = 0, videos = 0, documents = 0, warnings = 0;
-  Logger.log('BATCH: ' + (cursor + 1) + '-' + end + '/' + ids.length);
+  const endRow = Math.min(cursor + CONFIG.ROWS_PER_BATCH - 1, lastRow);
+  const lastCol = sheet.getLastColumn();
+  const range = sheet.getRange(cursor, 1, endRow - cursor + 1, lastCol);
+  const values = range.getDisplayValues();
+  const rich = range.getRichTextValues();
+  const formulas = range.getFormulas();
+  const linkCol = Number(PROP.getProperty('LARIA_SHEET_LINK_COL'));
+  const nameCol = Number(PROP.getProperty('LARIA_SHEET_NAME_COL'));
+  let projects = 0, albums = 0, images = 0, videos = 0, documents = 0, warnings = 0;
 
-  for (let i = cursor; i < end; i++) {
+  for (let r = 0; r < values.length; r++) {
+    const row = values[r];
+    let folderId = '';
+    const candidateCols = linkCol >= 0 ? [linkCol] : row.map((_, i) => i);
+    for (const col of candidateCols) {
+      const url = getCellUrl_(rich[r][col], formulas[r][col], row[col]);
+      const id = extractFolderIdSafe_(url);
+      if (id) { folderId = id; break; }
+    }
+    if (!folderId) continue;
+
+    const projectName = (nameCol >= 0 ? row[nameCol] : '') ||
+      row.find(v => v && !/^https?:\/\//i.test(v)) || ('Dòng ' + (cursor + r));
     try {
-      const project = DriveApp.getFolderById(ids[i]);
-      const stats = scanProjectTree_(project);
+      const folder = DriveApp.getFolderById(folderId);
+      const stats = scanProjectTree_(folder);
+      projects++;
       albums += stats.albums;
       images += stats.images;
       videos += stats.videos;
       documents += stats.documents;
       warnings += stats.warnings;
       Logger.log('PROJECT: ' + JSON.stringify({
-        projectFolderName: names[i],
-        projectFolderId: ids[i],
+        row: cursor + r,
+        projectName: projectName,
+        folderName: folder.getName(),
+        folderId: folderId,
         albums: stats.albums,
         images: stats.images,
         videos: stats.videos,
@@ -90,37 +105,74 @@ function scanNextBatch() {
     } catch (err) {
       warnings++;
       Logger.log('PROJECT_ERROR: ' + JSON.stringify({
-        projectFolderName: names[i],
-        projectFolderId: ids[i],
+        row: cursor + r,
+        projectName: projectName,
+        folderId: folderId,
         error: String(err)
       }));
     }
   }
 
-  const previousCursor = cursor;
-  cursor = end;
   PROP.setProperties({
-    LARIA_CURSOR: String(cursor),
-    LARIA_DONE_PROJECTS: String(Number(PROP.getProperty('LARIA_DONE_PROJECTS') || 0) + (end - previousCursor)),
-    LARIA_TOTAL_ALBUMS: String(Number(PROP.getProperty('LARIA_TOTAL_ALBUMS') || 0) + albums),
-    LARIA_TOTAL_IMAGES: String(Number(PROP.getProperty('LARIA_TOTAL_IMAGES') || 0) + images),
-    LARIA_TOTAL_VIDEOS: String(Number(PROP.getProperty('LARIA_TOTAL_VIDEOS') || 0) + videos),
-    LARIA_TOTAL_DOCUMENTS: String(Number(PROP.getProperty('LARIA_TOTAL_DOCUMENTS') || 0) + documents),
-    LARIA_SCAN_WARNINGS: String(Number(PROP.getProperty('LARIA_SCAN_WARNINGS') || 0) + warnings)
+    LARIA_SHEET_CURSOR: String(endRow + 1),
+    LARIA_SHEET_DONE: String(Number(PROP.getProperty('LARIA_SHEET_DONE') || 0) + (endRow - cursor + 1)),
+    LARIA_SHEET_PROJECTS: String(Number(PROP.getProperty('LARIA_SHEET_PROJECTS') || 0) + projects),
+    LARIA_SHEET_ALBUMS: String(Number(PROP.getProperty('LARIA_SHEET_ALBUMS') || 0) + albums),
+    LARIA_SHEET_IMAGES: String(Number(PROP.getProperty('LARIA_SHEET_IMAGES') || 0) + images),
+    LARIA_SHEET_VIDEOS: String(Number(PROP.getProperty('LARIA_SHEET_VIDEOS') || 0) + videos),
+    LARIA_SHEET_DOCUMENTS: String(Number(PROP.getProperty('LARIA_SHEET_DOCUMENTS') || 0) + documents),
+    LARIA_SHEET_WARNINGS: String(Number(PROP.getProperty('LARIA_SHEET_WARNINGS') || 0) + warnings)
   });
   Logger.log('PROGRESS: ' + JSON.stringify({
-    parent: PROP.getProperty('LARIA_PARENT_NAME'),
-    scannedProjects: cursor,
-    totalProjects: ids.length,
-    remaining: ids.length - cursor,
-    batchAlbums: albums,
-    batchImages: images,
-    batchVideos: videos,
-    batchDocuments: documents,
-    batchWarnings: warnings
+    scannedRows: endRow,
+    totalRows: lastRow,
+    projectsFoundThisBatch: projects,
+    albums: albums,
+    images: images,
+    videos: videos,
+    documents: documents,
+    warnings: warnings
   }));
-  if (cursor >= ids.length) logFinalSummary_();
-  else Logger.log('NEXT: Chạy scanNextBatch() lần nữa để tiếp tục.');
+  if (endRow >= lastRow) logSheetSummary_();
+  else Logger.log('NEXT: Chạy scanNextSheetBatch() lần nữa.');
+}
+
+function detectHeader_(values) {
+  const max = Math.min(values.length, 20);
+  for (let r = 0; r < max; r++) {
+    let linkCol = -1, nameCol = -1;
+    for (let c = 0; c < values[r].length; c++) {
+      const h = String(values[r][c] || '').toLowerCase().trim();
+      if (/(drive|folder|google|link|ảnh|hình|photo|image)/i.test(h)) linkCol = c;
+      if (/(tên dự án|tên căn|địa chỉ|tên nhà|project|address|tên)/i.test(h) && nameCol < 0) nameCol = c;
+    }
+    if (linkCol >= 0) return { headerRow: r, linkCol: linkCol, nameCol: nameCol };
+  }
+  // No obvious header: search hyperlinks in every cell of each data row.
+  return { headerRow: -1, linkCol: -1, nameCol: 0 };
+}
+
+function getCellUrl_(richText, formula, displayValue) {
+  if (richText) {
+    const direct = richText.getLinkUrl();
+    if (direct) return direct;
+    const runs = richText.getRuns();
+    for (const run of runs) {
+      const url = run.getLinkUrl();
+      if (url) return url;
+    }
+  }
+  const f = String(formula || '');
+  const match = f.match(/HYPERLINK\s*\(\s*["']([^"']+)/i);
+  if (match) return match[1];
+  const text = String(displayValue || '').trim();
+  return /^https?:\/\//i.test(text) ? text : '';
+}
+
+function extractFolderIdSafe_(url) {
+  const value = String(url || '').trim();
+  const match = value.match(/\/folders\/([a-zA-Z0-9_-]+)/);
+  return match ? match[1] : '';
 }
 
 function scanProjectTree_(root) {
@@ -130,36 +182,19 @@ function scanProjectTree_(root) {
 }
 
 function scanFolderRecursive_(folder, depth, stats, isProjectRoot) {
-  if (depth > CONFIG.MAX_DEPTH) {
-    stats.warnings++;
-    Logger.log('DEPTH_WARNING: ' + folder.getName());
-    return;
-  }
+  if (depth > CONFIG.MAX_DEPTH) { stats.warnings++; return; }
   const files = folder.getFiles();
   let localImages = 0;
   while (files.hasNext()) {
     const file = files.next();
     stats.files++;
-    if (stats.files > CONFIG.MAX_FILES_PER_PROJECT) {
-      stats.warnings++;
-      Logger.log('FILE_LIMIT: ' + folder.getName());
-      return;
-    }
+    if (stats.files > CONFIG.MAX_FILES_PER_PROJECT) { stats.warnings++; return; }
     const mime = file.getMimeType();
-    if (mime.indexOf('image/') === 0) {
-      stats.images++;
-      localImages++;
-    } else if (mime.indexOf('video/') === 0) {
-      stats.videos++;
-    } else {
-      stats.documents++;
-    }
+    if (mime.indexOf('image/') === 0) { stats.images++; localImages++; }
+    else if (mime.indexOf('video/') === 0) stats.videos++;
+    else stats.documents++;
   }
-  // Every folder below the project root is treated as an album.
-  // Images stored directly in the project root count as a root album only if present.
-  if (!isProjectRoot) stats.albums++;
-  else if (localImages > 0) stats.albums++;
-
+  if (!isProjectRoot || localImages > 0) stats.albums++;
   const children = folder.getFolders();
   while (children.hasNext()) {
     scanFolderRecursive_(children.next(), depth + 1, stats, false);
@@ -167,39 +202,25 @@ function scanFolderRecursive_(folder, depth, stats, isProjectRoot) {
   }
 }
 
-function logFinalSummary_() {
+function logSheetSummary_() {
   Logger.log('DONE: ' + JSON.stringify({
-    parent: PROP.getProperty('LARIA_PARENT_NAME'),
-    projects: PROP.getProperty('LARIA_TOTAL_PROJECTS'),
-    albums: PROP.getProperty('LARIA_TOTAL_ALBUMS'),
-    images: PROP.getProperty('LARIA_TOTAL_IMAGES'),
-    videos: PROP.getProperty('LARIA_TOTAL_VIDEOS'),
-    documents: PROP.getProperty('LARIA_TOTAL_DOCUMENTS'),
-    warnings: PROP.getProperty('LARIA_SCAN_WARNINGS')
+    sheet: PROP.getProperty('LARIA_SHEET_NAME'),
+    rowsScanned: PROP.getProperty('LARIA_SHEET_DONE'),
+    projectsFound: PROP.getProperty('LARIA_SHEET_PROJECTS'),
+    albums: PROP.getProperty('LARIA_SHEET_ALBUMS'),
+    images: PROP.getProperty('LARIA_SHEET_IMAGES'),
+    videos: PROP.getProperty('LARIA_SHEET_VIDEOS'),
+    documents: PROP.getProperty('LARIA_SHEET_DOCUMENTS'),
+    warnings: PROP.getProperty('LARIA_SHEET_WARNINGS')
   }));
 }
 
-function resetParentScan() {
+function resetSheetScan() {
   [
-    'LARIA_PARENT_ID','LARIA_PARENT_NAME','LARIA_PROJECT_IDS','LARIA_PROJECT_NAMES',
-    'LARIA_CURSOR','LARIA_TOTAL_PROJECTS','LARIA_DONE_PROJECTS','LARIA_TOTAL_ALBUMS',
-    'LARIA_TOTAL_IMAGES','LARIA_TOTAL_VIDEOS','LARIA_TOTAL_DOCUMENTS','LARIA_SCAN_WARNINGS'
+    'LARIA_SHEET_ID','LARIA_SHEET_NAME','LARIA_SHEET_START_ROW','LARIA_SHEET_LAST_ROW',
+    'LARIA_SHEET_LINK_COL','LARIA_SHEET_NAME_COL','LARIA_SHEET_CURSOR','LARIA_SHEET_DONE',
+    'LARIA_SHEET_PROJECTS','LARIA_SHEET_ALBUMS','LARIA_SHEET_IMAGES','LARIA_SHEET_VIDEOS',
+    'LARIA_SHEET_DOCUMENTS','LARIA_SHEET_WARNINGS'
   ].forEach(k => PROP.deleteProperty(k));
-  Logger.log('Đã xóa tiến độ scan. Chạy startParentScan() để bắt đầu lại.');
-}
-
-function extractFolderId_(input) {
-  const value = String(input || '').trim();
-  const match = value.match(/\/folders\/([a-zA-Z0-9_-]+)/) || value.match(/^([a-zA-Z0-9_-]{10,})$/);
-  if (!match) throw new Error('Không đọc được Folder ID. Hãy dán URL thư mục Drive hoặc Folder ID.');
-  return match[1];
-}
-
-/** Previous one-project permission test remains available. */
-function testDriveAccess() {
-  const input = Browser.inputBox('Laria Drive Sync', 'Dán URL hoặc Folder ID của một thư mục bạn có quyền xem:', Browser.Buttons.OK_CANCEL);
-  if (input === 'cancel') return;
-  const id = extractFolderId_(input);
-  const folder = DriveApp.getFolderById(id);
-  Logger.log(JSON.stringify({ ok: true, folderName: folder.getName(), folderId: folder.getId() }, null, 2));
+  Logger.log('Đã reset tiến độ. Chạy startSheetScan() để bắt đầu lại.');
 }
