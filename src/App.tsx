@@ -151,5 +151,5 @@ function SalesWorkspace({projects,setProjects}:{projects:Project[];setProjects:(
     <p className="sales-footnote"><ShieldCheck size={15}/> HT là thông tin nội bộ. Bản giao diện này đang dùng dữ liệu trình duyệt để xem trước; cần hoàn thiện đăng nhập và API phân quyền trước khi đưa vào sử dụng thật.</p>
   </div>;
 }
-\nfunction Simple({title,desc}:{title:string;desc:string}){return <div className="panel simple-page"><span className="eyebrow">LARIA WORKSPACE</span><h1>{title}</h1><p>{desc}</p></div>}
+function Simple({title,desc}:{title:string;desc:string}){return <div className="panel simple-page"><span className="eyebrow">LARIA WORKSPACE</span><h1>{title}</h1><p>{desc}</p></div>}
 export default function App(){const {projects,setProjects}=useProjects();return <Routes><Route path="/" element={<HomePage projects={projects}/>}/><Route path="/property/:id" element={<PublicDetail projects={projects}/>}/><Route path="/staff/*" element={<SalesWorkspace projects={projects} setProjects={setProjects}/>}/><Route path="/admin/*" element={<Admin projects={projects} setProjects={setProjects}/>}/><Route path="*" element={<HomePage projects={projects}/>}/></Routes>}
