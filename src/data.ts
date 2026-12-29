@@ -7,5 +7,5 @@ export type Project={systemName?:string;internalFlag?:InternalFlag;locked?:boole
 export const statusLabel:Record<UnitStatus,string>={available:'Còn trống',coming_soon:'Sắp trống',rented:'Đã thuê',hidden:'Tạm ẩn'};
 export const internalFlagLabel:Record<InternalFlag,string>={locked:'KHÓA DỰ ÁN',verify_owner:'XÁC MINH CHỦ NHÀ',difficult_owner:'CHỦ KHÓ','':'Bình thường'};
 export const money=(n:number)=>new Intl.NumberFormat('vi-VN').format(n)+'đ';
-export const initialProjects:Project[]=importedProjects.map(p=>{const isHT=/^HT\\s+/i.test(p.name);return isHT?{...p,systemName:p.name,name:'Căn hộ tại '+p.street}:p});
+export const initialProjects:Project[]=importedProjects.map(p=>{const isHT=/^HT\s+/i.test(p.name);return isHT?{...p,systemName:p.name,name:'Căn hộ tại '+p.street}:p});
 export const getUnits=(projects:Project[])=>projects.flatMap(p=>p.roomTypes.flatMap(t=>t.units.map(u=>({...u,projectId:p.id,projectName:p.name,street:p.street,district:p.district,roomType:t.name,image:p.image}))));
