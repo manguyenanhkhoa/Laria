@@ -187,17 +187,27 @@ function extractFolderIdSafe_(url) {
   const folderAt = value.indexOf(marker);
   if (folderAt >= 0) {
     const tail = value.substring(folderAt + marker.length);
-    const id = tail.split(/[?&#/]/)[0].trim();
+    const id = firstUrlPart_(tail);
     if (id) return id;
   }
   // Support Drive share links with ?id=FOLDER_ID without regex escaping.
   const queryAt = value.indexOf('id=');
   if (queryAt >= 0 && value.toLowerCase().indexOf('drive.google.com') >= 0) {
     const tail = value.substring(queryAt + 3);
-    const id = tail.split(/[?&#/]/)[0].trim();
+    const id = firstUrlPart_(tail);
     if (id) return id;
   }
   return '';
+}
+
+function firstUrlPart_(value) {
+  let end = value.length;
+  const separators = ['?', '&', '#', '/'];
+  separators.forEach(ch => {
+    const at = value.indexOf(ch);
+    if (at >= 0 && at < end) end = at;
+  });
+  return value.substring(0, end).trim();
 }
 
 function scanProjectTree_(root) {
