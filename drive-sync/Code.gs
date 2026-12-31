@@ -263,9 +263,9 @@ function startManifestExport() {
   let target = ss.getSheetByName(name);
   if (!target) target = ss.insertSheet(name);
   target.clearContents();
-  target.getRange(1, 1, 1, 11).setValues([[
+  target.getRange(1, 1, 1, 12).setValues([[
     'Source row','Project name','Project folder','Project folder ID',
-    'Album name','Album path','File name','File ID','MIME type','Size bytes','Modified at'
+    'Album name','Album path','Album folder ID','File name','File ID','MIME type','Size bytes','Modified at'
   ]]);
   target.setFrozenRows(1);
   const firstDataRow = header.headerRow + 2;
@@ -321,7 +321,7 @@ function exportManifestBatch() {
       row.find(v => v && v.trim()) || ('Dòng ' + (cursor + r));
     try {
       const root = DriveApp.getFolderById(folderId);
-      const count = appendFolderManifest_(root, projectName, cursor + r, root.getName(), '', true, output);
+      const count = appendFolderManifest_(root, projectName, cursor + r, root.getName(), root.getId(), '', true, output);
       projects++;
       Logger.log('MANIFEST_PROJECT: ' + JSON.stringify({
         row: cursor + r, projectName: projectName, folderId: folderId, files: count
@@ -333,7 +333,7 @@ function exportManifestBatch() {
       }));
     }
   }
-  if (output.length) target.getRange(target.getLastRow() + 1, 1, output.length, 11).setValues(output);
+  if (output.length) target.getRange(target.getLastRow() + 1, 1, output.length, 12).setValues(output);
   PROP.setProperties({
     LARIA_MANIFEST_CURSOR: String(endRow + 1),
     LARIA_MANIFEST_ROWS_WRITTEN: String(Number(PROP.getProperty('LARIA_MANIFEST_ROWS_WRITTEN') || 0) + output.length),
@@ -348,7 +348,7 @@ function exportManifestBatch() {
   if (endRow >= lastRow) { logManifestSummary_(); stopManifestTrigger_(); }
 }
 
-function appendFolderManifest_(folder, projectName, sourceRow, projectFolderName, parentPath, isRoot, output) {
+function appendFolderManifest_(folder, projectName, sourceRow, projectFolderName, projectFolderId, parentPath, isRoot, output) {
   const folderName = folder.getName();
   const path = isRoot ? '' : (parentPath ? parentPath + '/' + folderName : folderName);
   const albumName = isRoot ? 'Ảnh trong thư mục chính' : folderName;
@@ -357,8 +357,8 @@ function appendFolderManifest_(folder, projectName, sourceRow, projectFolderName
   while (files.hasNext()) {
     const file = files.next();
     output.push([
-      sourceRow, projectName, projectFolderName, folder.getId(), albumName,
-      path, file.getName(), file.getId(), file.getMimeType(), file.getSize(),
+      sourceRow, projectName, projectFolderName, projectFolderId, albumName,
+      path, folder.getId(), file.getName(), file.getId(), file.getMimeType(), file.getSize(),
       file.getLastUpdated().toISOString()
     ]);
     count++;
@@ -367,7 +367,7 @@ function appendFolderManifest_(folder, projectName, sourceRow, projectFolderName
   const children = folder.getFolders();
   while (children.hasNext()) {
     count += appendFolderManifest_(children.next(), projectName, sourceRow,
-      projectFolderName, path, false, output);
+      projectFolderName, projectFolderId, path, false, output);
     if (count > CONFIG.MAX_FILES_PER_PROJECT) throw new Error('Vượt giới hạn file: ' + projectFolderName);
   }
   return count;
