@@ -32,3 +32,13 @@
 - `startSheetScan()`: khởi tạo lần quét từ spreadsheet đã cấu hình.
 - `scanNextSheetBatch()`: quét 5 dòng tiếp theo, lưu tiến độ.
 - `resetSheetScan()`: xóa tiến độ hiện tại để bắt đầu lại.
+
+
+## Phase 3 — tạo danh mục file chi tiết
+Sau khi scan tổng quan hoàn tất, dùng hàm `startManifestExport()` trong Apps Script.
+- Script tạo tab mới `LARIA_SYNC_MANIFEST` trong cùng spreadsheet.
+- Mỗi dòng là một file Drive, gồm source row, tên dự án, project folder ID, album name/path, album folder ID, file name/ID, MIME type, size và modified time.
+- Tự chạy nền theo lô 5 dòng sheet mỗi phút và tự dừng khi hoàn tất.
+- Chỉ ghi metadata vào tab mới; không thay đổi sheet QUẬN 1, không tải file, không đổi quyền chia sẻ, không upload lên R2.
+- Hàm này xóa nội dung tab `LARIA_SYNC_MANIFEST` nếu tab đã tồn tại để tạo manifest mới.
+- Khi log có `MANIFEST_DONE`, manifest đã sẵn sàng để dùng làm nguồn mapping cho bước upload R2.
