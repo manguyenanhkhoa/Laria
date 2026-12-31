@@ -251,6 +251,143 @@ function logSheetSummary_() {
   }));
 }
 
+
+/** Phase 3: write a durable file-level inventory to a new tab. No uploads. */
+function startManifestExport() {
+  const ss = SpreadsheetApp.openById(CONFIG.SPREADSHEET_ID);
+  const source = ss.getSheets().find(s => s.getSheetId() === CONFIG.SHEET_GID);
+  if (!source) throw new Error('Không tìm thấy sheet nguồn.');
+  const values = source.getDataRange().getDisplayValues();
+  const header = detectHeader_(values);
+  const name = 'LARIA_SYNC_MANIFEST';
+  let target = ss.getSheetByName(name);
+  if (!target) target = ss.insertSheet(name);
+  target.clearContents();
+  target.getRange(1, 1, 1, 11).setValues([[
+    'Source row','Project name','Project folder','Project folder ID',
+    'Album name','Album path','File name','File ID','MIME type','Size bytes','Modified at'
+  ]]);
+  target.setFrozenRows(1);
+  const firstDataRow = header.headerRow + 2;
+  PROP.setProperties({
+    LARIA_MANIFEST_CURSOR: String(firstDataRow),
+    LARIA_MANIFEST_LAST_ROW: String(values.length),
+    LARIA_MANIFEST_LINK_COL: String(header.linkCol),
+    LARIA_MANIFEST_NAME_COL: String(header.nameCol),
+    LARIA_MANIFEST_ROWS_WRITTEN: '0',
+    LARIA_MANIFEST_PROJECTS: '0',
+    LARIA_MANIFEST_WARNINGS: '0'
+  });
+  stopManifestTrigger_();
+  ScriptApp.newTrigger('exportManifestBatch').timeBased().everyMinutes(1).create();
+  Logger.log('MANIFEST_READY: ' + JSON.stringify({
+    sourceSheet: source.getName(), manifestSheet: name,
+    sourceRows: Math.max(0, values.length - firstDataRow + 1)
+  }));
+  exportManifestBatch();
+}
+
+function exportManifestBatch() {
+  const ss = SpreadsheetApp.openById(CONFIG.SPREADSHEET_ID);
+  const source = ss.getSheets().find(s => s.getSheetId() === CONFIG.SHEET_GID);
+  const target = ss.getSheetByName('LARIA_SYNC_MANIFEST');
+  if (!source || !target) throw new Error('Thiếu sheet nguồn hoặc manifest.');
+  const cursor = Number(PROP.getProperty('LARIA_MANIFEST_CURSOR') || 0);
+  const lastRow = Number(PROP.getProperty('LARIA_MANIFEST_LAST_ROW') || 0);
+  if (!cursor || cursor > lastRow) {
+    logManifestSummary_(); stopManifestTrigger_(); return;
+  }
+  const endRow = Math.min(cursor + 4, lastRow);
+  const range = source.getRange(cursor, 1, endRow - cursor + 1, source.getLastColumn());
+  const values = range.getDisplayValues();
+  const rich = range.getRichTextValues();
+  const formulas = range.getFormulas();
+  const linkCol = Number(PROP.getProperty('LARIA_MANIFEST_LINK_COL'));
+  const nameCol = Number(PROP.getProperty('LARIA_MANIFEST_NAME_COL'));
+  const output = [];
+  let projects = 0, warnings = 0;
+  for (let r = 0; r < values.length; r++) {
+    const row = values[r];
+    let folderId = '';
+    const cols = linkCol >= 0
+      ? [linkCol].concat(row.map((_, i) => i).filter(i => i !== linkCol))
+      : row.map((_, i) => i);
+    for (const col of cols) {
+      const id = extractFolderIdSafe_(getCellUrl_(rich[r][col], formulas[r][col], row[col]));
+      if (id) { folderId = id; break; }
+    }
+    if (!folderId) continue;
+    const projectName = (nameCol >= 0 ? row[nameCol] : '') ||
+      row.find(v => v && v.trim()) || ('Dòng ' + (cursor + r));
+    try {
+      const root = DriveApp.getFolderById(folderId);
+      const count = appendFolderManifest_(root, projectName, cursor + r, root.getName(), '', true, output);
+      projects++;
+      Logger.log('MANIFEST_PROJECT: ' + JSON.stringify({
+        row: cursor + r, projectName: projectName, folderId: folderId, files: count
+      }));
+    } catch (err) {
+      warnings++;
+      Logger.log('MANIFEST_PROJECT_ERROR: ' + JSON.stringify({
+        row: cursor + r, projectName: projectName, folderId: folderId, error: String(err)
+      }));
+    }
+  }
+  if (output.length) target.getRange(target.getLastRow() + 1, 1, output.length, 11).setValues(output);
+  PROP.setProperties({
+    LARIA_MANIFEST_CURSOR: String(endRow + 1),
+    LARIA_MANIFEST_ROWS_WRITTEN: String(Number(PROP.getProperty('LARIA_MANIFEST_ROWS_WRITTEN') || 0) + output.length),
+    LARIA_MANIFEST_PROJECTS: String(Number(PROP.getProperty('LARIA_MANIFEST_PROJECTS') || 0) + projects),
+    LARIA_MANIFEST_WARNINGS: String(Number(PROP.getProperty('LARIA_MANIFEST_WARNINGS') || 0) + warnings)
+  });
+  Logger.log('MANIFEST_PROGRESS: ' + JSON.stringify({
+    scannedThroughRow: endRow, totalRows: lastRow, projectsThisBatch: projects,
+    manifestRowsThisBatch: output.length,
+    totalManifestRows: PROP.getProperty('LARIA_MANIFEST_ROWS_WRITTEN'), warnings: warnings
+  }));
+  if (endRow >= lastRow) { logManifestSummary_(); stopManifestTrigger_(); }
+}
+
+function appendFolderManifest_(folder, projectName, sourceRow, projectFolderName, parentPath, isRoot, output) {
+  const folderName = folder.getName();
+  const path = isRoot ? '' : (parentPath ? parentPath + '/' + folderName : folderName);
+  const albumName = isRoot ? 'Ảnh trong thư mục chính' : folderName;
+  let count = 0;
+  const files = folder.getFiles();
+  while (files.hasNext()) {
+    const file = files.next();
+    output.push([
+      sourceRow, projectName, projectFolderName, folder.getId(), albumName,
+      path, file.getName(), file.getId(), file.getMimeType(), file.getSize(),
+      file.getLastUpdated().toISOString()
+    ]);
+    count++;
+    if (count > CONFIG.MAX_FILES_PER_PROJECT) throw new Error('Vượt giới hạn file: ' + projectFolderName);
+  }
+  const children = folder.getFolders();
+  while (children.hasNext()) {
+    count += appendFolderManifest_(children.next(), projectName, sourceRow,
+      projectFolderName, path, false, output);
+    if (count > CONFIG.MAX_FILES_PER_PROJECT) throw new Error('Vượt giới hạn file: ' + projectFolderName);
+  }
+  return count;
+}
+
+function logManifestSummary_() {
+  Logger.log('MANIFEST_DONE: ' + JSON.stringify({
+    sheet: 'LARIA_SYNC_MANIFEST',
+    projects: PROP.getProperty('LARIA_MANIFEST_PROJECTS'),
+    files: PROP.getProperty('LARIA_MANIFEST_ROWS_WRITTEN'),
+    warnings: PROP.getProperty('LARIA_MANIFEST_WARNINGS')
+  }));
+}
+
+function stopManifestTrigger_() {
+  ScriptApp.getProjectTriggers()
+    .filter(t => t.getHandlerFunction() === 'exportManifestBatch')
+    .forEach(t => ScriptApp.deleteTrigger(t));
+}
+
 function resetSheetScan() {
   [
     'LARIA_SHEET_ID','LARIA_SHEET_NAME','LARIA_SHEET_START_ROW','LARIA_SHEET_LAST_ROW',
