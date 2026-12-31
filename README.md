@@ -1,41 +1,53 @@
-# Laria Real Estate — phiên bản khởi tạo
+# Laria Real Estate
 
-## Chạy local
-Yêu cầu Node.js 20 trở lên.
+React + TypeScript + Vite frontend with Supabase Auth/Postgres foundation.
 
-```bash
-npm install
-npm run dev
-```
+## Required services
+Create a Supabase project. The application uses:
+- Supabase Auth (email/password; no public sign-up).
+- Postgres tables: `profiles`, `projects`, `public_listings`, `activity_logs`.
+- Row Level Security for roles and permissions.
+- Private Storage bucket: `laria-property-media`.
 
-Mở địa chỉ Vite hiển thị trong terminal (thường là http://localhost:5173).
+## Setup
+1. In Supabase SQL Editor, run `supabase/schema.sql`.
+2. In Supabase Authentication settings, disable public sign-ups. Create the first admin user manually in Authentication → Users.
+3. Run the bootstrap SQL comments at the bottom of `supabase/schema.sql`, replacing `YOUR_ADMIN_EMAIL` with that user's email. This creates/activates the admin profile and grants all permissions.
+4. Copy `.env.example` to `.env.local` and set:
+   - `VITE_SUPABASE_URL`
+   - `VITE_SUPABASE_ANON_KEY` (publishable/anon key only; never put service_role key in the browser)
+5. In Vercel → Project → Settings → Environment Variables, add the same two variables for Production, Preview and Development, then redeploy.
+6. Install and build:
+   ```bash
+   npm install
+   npm run build
+   ```
 
-## Build
-```bash
-npm run build
-npm run preview
-```
+## Permissions
+The profile's `permissions` array supports:
+- `projects.view`
+- `projects.create`
+- `projects.edit`
+- `rooms.update`
+- `public.manage`
+- `accounts.manage`
+- `internal.view`
+- `drive.sync`
 
-## Deploy Vercel
-1. Giải nén source và đẩy toàn bộ thư mục lên GitHub.
-2. Vào Vercel → Add New → Project → Import Git Repository.
-3. Framework Preset: Vite.
-4. Build Command: `npm run build`.
-5. Output Directory: `dist`.
-6. Deploy.
+Admin role bypasses individual permission checks. New users must be created by an administrator in Supabase Auth and then receive an active profile row and explicit permissions. There is no public registration route.
 
-## Đường dẫn
-- `/` — Website khách hàng.
-- `/apartment/LA001` — Chi tiết căn hộ.
-- `/admin` — Dashboard nội bộ.
-- `/admin/apartments` — Quản lý căn hộ.
+## Current implementation status
+- Login page and Supabase email/password authentication are wired.
+- `/admin/*` and `/staff/*` are protected by authentication and the `projects.view` permission.
+- RLS schema and private media bucket policies are included.
+- Supabase credentials and database schema must be configured before login can work.
+- The existing project editor still uses the current frontend project-state layer; migration of all project CRUD, permission-aware account management, public safe-data projection, audit logging and Drive/R2 media sync remains the next implementation phase. Do not treat the existing local project data as a shared production database yet.
 
-## Lưu ý quan trọng
-Đây là bản frontend MVP để dựng giao diện và kiểm tra luồng nghiệp vụ. Dữ liệu mẫu được lưu trong localStorage của trình duyệt hiện tại. Chưa có đăng nhập/phân quyền bảo mật thật, database dùng chung, Google Sheets/Drive API, upload ảnh thật hoặc đồng bộ nhiều nhân viên. Không sử dụng dữ liệu mẫu như dữ liệu kinh doanh chính thức.
+## Routes
+- `/` — public website
+- `/login` — internal login
+- `/staff` — sales workspace (requires login and `projects.view`)
+- `/admin` — admin workspace (requires login and `projects.view`)
 
-Các bước tiếp theo:
-1. Chuẩn hóa/import dữ liệu Google Sheets.
-2. Thiết lập backend và database dùng chung.
-3. Xây dựng đăng nhập và phân quyền server-side.
-4. Tích hợp Google Drive và lưu trữ ảnh.
-5. Bổ sung form thêm/sửa căn hộ và lịch sử hoạt động.
+## Security
+Never expose a Supabase `service_role` key in Vite environment variables. Never store owner phone numbers, HT labels, commissions, exact private addresses, or Drive links in public listing payloads. Publish only curated data through `public_listings.public_data`.
