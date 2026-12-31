@@ -388,6 +388,69 @@ function stopManifestTrigger_() {
     .forEach(t => ScriptApp.deleteTrigger(t));
 }
 
+
+/**
+ * One-project pilot only. Finds the first valid Drive folder link in the
+ * source sheet and exports its file inventory to LARIA_PILOT_MANIFEST.
+ * Read-only with respect to Drive; does not upload or change any source file.
+ */
+function runOneProjectPilot() {
+  const ss = SpreadsheetApp.openById(CONFIG.SPREADSHEET_ID);
+  const source = ss.getSheets().find(s => s.getSheetId() === CONFIG.SHEET_GID);
+  if (!source) throw new Error('Không tìm thấy sheet nguồn.');
+  const values = source.getDataRange().getDisplayValues();
+  const header = detectHeader_(values);
+  const firstRow = header.headerRow + 1;
+  const linkCol = header.linkCol;
+  const nameCol = header.nameCol;
+  const manifestName = 'LARIA_PILOT_MANIFEST';
+  let target = ss.getSheetByName(manifestName);
+  if (!target) target = ss.insertSheet(manifestName);
+  target.clearContents();
+  target.getRange(1, 1, 1, 12).setValues([[
+    'Source row','Project name','Project folder','Project folder ID',
+    'Album name','Album path','Album folder ID','File name','File ID',
+    'MIME type','Size bytes','Modified at'
+  ]]);
+  target.setFrozenRows(1);
+
+  for (let r = firstRow; r < values.length; r++) {
+    const rowRange = source.getRange(r + 1, 1, 1, source.getLastColumn());
+    const row = values[r];
+    const rich = rowRange.getRichTextValues()[0];
+    const formulas = rowRange.getFormulas()[0];
+    const cols = linkCol >= 0
+      ? [linkCol].concat(row.map((_, i) => i).filter(i => i !== linkCol))
+      : row.map((_, i) => i);
+    let folderId = '';
+    for (const col of cols) {
+      folderId = extractFolderIdSafe_(getCellUrl_(rich[col], formulas[col], row[col]));
+      if (folderId) break;
+    }
+    if (!folderId) continue;
+
+    const projectName = (nameCol >= 0 ? row[nameCol] : '') ||
+      row.find(v => v && v.trim()) || ('Dòng ' + (r + 1));
+    const folder = DriveApp.getFolderById(folderId);
+    const output = [];
+    const fileCount = appendFolderManifest_(
+      folder, projectName, r + 1, folder.getName(), folder.getId(), '', true, output
+    );
+    if (output.length) target.getRange(2, 1, output.length, 12).setValues(output);
+    Logger.log('PILOT_DONE: ' + JSON.stringify({
+      sourceRow: r + 1, projectName: projectName, folderName: folder.getName(),
+      folderId: folderId, files: fileCount,
+      images: output.filter(x => String(x[9]).indexOf('image/') === 0).length,
+      videos: output.filter(x => String(x[9]).indexOf('video/') === 0).length,
+      albums: [...new Set(output.map(x => x[5]).filter(Boolean))].length,
+      manifestSheet: manifestName,
+      note: 'Metadata only. No file bytes uploaded to R2.'
+    }));
+    return;
+  }
+  throw new Error('Không tìm thấy link thư mục Drive hợp lệ trong các dòng dữ liệu.');
+}
+
 function resetSheetScan() {
   [
     'LARIA_SHEET_ID','LARIA_SHEET_NAME','LARIA_SHEET_START_ROW','LARIA_SHEET_LAST_ROW',
