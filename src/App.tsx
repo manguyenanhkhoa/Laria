@@ -1,6 +1,6 @@
 import {useEffect,useMemo,useState} from 'react';
 import {Link,NavLink,Route,Routes,useNavigate,useParams} from 'react-router-dom';
-import {ArrowLeft,ArrowRight,BedDouble,Building2,CalendarDays,Check,ChevronDown,CircleHelp,ClipboardList,Filter,LayoutDashboard,LogOut,MapPin,Menu,Plus,Search,Settings,ShieldCheck,Users,X} from 'lucide-react';
+import {ArrowLeft,ArrowRight,ArrowUpRight,BedDouble,Building2,CalendarDays,Check,ChevronDown,CircleHelp,ClipboardList,Filter,LayoutDashboard,LogOut,MapPin,Menu,Plus,Search,Settings,ShieldCheck,Users,X} from 'lucide-react';
 import {initialProjects,statusLabel,internalFlagLabel,money,getUnits} from './data';
 import type {Project,RoomType,RoomUnit,UnitStatus} from './data';
 import './operations.css';
