@@ -100,3 +100,19 @@ with check (bucket_id='laria-property-media' and public.has_laria_permission('pr
 -- select id,email,'Admin đầu tiên','admin',array['projects.view','projects.create','projects.edit','rooms.update','public.manage','accounts.manage','internal.view','drive.sync'],true
 -- from auth.users where email='YOUR_ADMIN_EMAIL'
 -- on conflict(id) do update set role='admin',active=true,permissions=excluded.permissions;
+
+-- Public, watermarked derivatives only. Keep original photos in private laria-property-media.
+insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
+values ('laria-public-media','laria-public-media',true,12582912,array['image/jpeg','image/png','image/webp','image/avif'])
+on conflict (id) do update set public=true,file_size_limit=excluded.file_size_limit,allowed_mime_types=excluded.allowed_mime_types;
+
+drop policy if exists "laria staff upload public derivatives" on storage.objects;
+create policy "laria staff upload public derivatives" on storage.objects for insert to authenticated
+with check (bucket_id='laria-public-media' and public.has_laria_permission('projects.edit'));
+drop policy if exists "laria staff update public derivatives" on storage.objects;
+create policy "laria staff update public derivatives" on storage.objects for update to authenticated
+using (bucket_id='laria-public-media' and public.has_laria_permission('projects.edit'))
+with check (bucket_id='laria-public-media' and public.has_laria_permission('projects.edit'));
+drop policy if exists "laria staff delete public derivatives" on storage.objects;
+create policy "laria staff delete public derivatives" on storage.objects for delete to authenticated
+using (bucket_id='laria-public-media' and public.has_laria_permission('projects.edit'));
