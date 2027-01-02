@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 650">
+<rect width="640" height="650" fill="#fbf8f7"/>
+<g fill="none" stroke="#741d35" stroke-linecap="square" stroke-linejoin="miter">
+<path d="M185 338V130L292 48V190" stroke-width="5"/>
+<path d="M185 196L246 153L307 196V321" stroke-width="4"/>
+<path d="M246 153V324" stroke-width="5"/>
+<path d="M269 185V210M286 196V221M269 218V243M286 229V254" stroke-width="9"/>
+<path d="M136 373C183 336 220 324 274 324H408C443 324 464 311 493 284L468 332H277C220 332 175 346 136 373Z" fill="#741d35" stroke="none"/>
+</g>
+<text x="320" y="455" text-anchor="middle" fill="#741d35" font-family="Georgia,serif" font-size="83" letter-spacing="22">LARIA</text>
+<path d="M76 490H160M480 490H564" stroke="#741d35" stroke-width="1.5"/>
+<text x="320" y="516" text-anchor="middle" fill="#741d35" font-family="Arial,sans-serif" font-size="22" letter-spacing="10">REAL ESTATE</text>
+</svg>
